@@ -124,8 +124,13 @@ class CartridgeFUJI : public Cartridge
 
     // A live link is exactly the state rewinding cannot undo: fujinet-pc has
     // its own mounts, open directories and file positions, and nothing the
-    // Time Machine does can wind those back
-    bool hasExternalState() const override { return isFujiNetActive(); }
+    // Time Machine does can wind those back.  A FujiNet client booted from
+    // here is a CartridgeFUJI itself, as the inner cart, with a link of its
+    // own.
+    bool hasExternalState() const override
+    {
+      return isFujiNetActive() || (myInner && myInner->hasExternalState());
+    }
 
     bool takePendingSwap() override
     {

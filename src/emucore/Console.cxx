@@ -306,6 +306,20 @@ void Console::autodetectFrameLayout(bool reset)
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void Console::redetectFrameLayout()
 {
+  // Detecting runs the cartridge for sixty frames and loads the machine back.
+  // A live FujiNet client would send real requests in that time, and load()
+  // takes back the console but not what the FujiNet did with them: the
+  // client's first request afterwards is lost.  Keep the layout it has.
+  if(myCart->hasExternalState())
+  {
+    myDisplayFormat = myConsoleInfo.DisplayFormat;
+    if(!myDisplayFormat.empty() && myDisplayFormat.back() == '*')
+      myDisplayFormat.pop_back();
+    if(myDisplayFormat.empty() || myDisplayFormat == "AUTO")
+      myDisplayFormat = "NTSC";
+    return;
+  }
+
   Serializer s;
 
   save(s);
