@@ -132,9 +132,22 @@ class CartridgeFUJI : public Cartridge
       return isFujiNetActive() || (myInner && myInner->hasExternalState());
     }
 
+    // A client booted from here swaps its own game in, as the inner cart.
+    // Both flags are taken, so neither is left to fire a frame late.
     bool takePendingSwap() override
     {
-      return myPendingSwap.exchange(false, std::memory_order_acquire);
+      const bool client = myInner && myInner->takePendingSwap();
+      return myPendingSwap.exchange(false, std::memory_order_acquire) || client;
+    }
+
+    /**
+      The FujiNet client this cartridge booted, if it booted one: an image
+      that claims the mailbox is detected as FUJI, so it runs as a
+      CartridgeFUJI of its own, the inner cart.  Null otherwise.
+    */
+    CartridgeFUJI* bootedClient() const
+    {
+      return dynamic_cast<CartridgeFUJI*>(myInner.get());
     }
 
     /**
