@@ -1,8 +1,8 @@
 /* vcs_k36.c -- see vcs_k36.h.
  *
- * The kernel lines below are Omegamatrix's KERNEL_1 and KERNEL_2 (the solid-colour build,
+ * The kernel lines below are Omegamatrix's KERNEL_1 and KERNEL_2 (the solid-color build,
  * FREE_CYCLES_AT_KERNEL_END = 1), byte for byte; test_k36.c holds them to his assembled ROM.
- * The row changeovers are his too, with each row's colours as immediates instead of RAM
+ * The row changeovers are his too, with each row's colors as immediates instead of RAM
  * tables and the cart's bank hand-over in place of his F4 hotspots. Cycle counts in the
  * comments are where each line's last instruction ends, as in his source.
  */
@@ -22,10 +22,14 @@ enum {
     RESP0 = 0x10, GRP0 = 0x1B, GRP1 = 0x1C, ENAM0 = 0x1D, ENAM1 = 0x1E, HMP1 = 0x21,
     HMOVE = 0x2A,
 };
-#define LEFT74_8 0x00   /* HMP1 for an HMOVE at cycle 74: eight pixels left */
-#define RIGHT_8  0x80
-#define BORDER   0x30   /* PF0: his black border over the HMOVE comb */
-#define BANDEND  0xF0   /* PF0 on the band row: the border and the band's ends */
+/* HMP1 values: eight pixels left for an HMOVE at cycle 74, eight right for an early one. */
+enum {
+    LEFT74_8 = 0x00, RIGHT_8 = 0x80,
+};
+/* PF0 values: his black border over the HMOVE comb, and on the band row the band's ends too. */
+enum {
+    BORDER = 0x30, BANDEND = 0xF0,
+};
 
 /* Glacier Belle as Omegamatrix edited it: ASCII 32-127, 3 pixels wide, MSB leftmost. */
 static const uint8_t font[96][K36_LINES] = {
@@ -412,7 +416,7 @@ static void frame_exit(emit_t *sink, const k36_t *model, uint8_t par)
     put(sink, (uint8_t)(FN_K36_EXIT >> 8));
 }
 
-/* The frame's first line, from any cycle: WSYNC, row 0's colours, and on a KERNEL_B parity
+/* The frame's first line, from any cycle: WSYNC, row 0's colors, and on a KERNEL_B parity
  * its first pair and the HMOVE KERNEL_1 would have made, so the first line starts on 74. */
 static void frame_entry(emit_t *sink, const k36_t *model, uint8_t par)
 {
@@ -523,7 +527,7 @@ static void mark(k36_t *model, uint8_t row)
         model->dirty |= (uint16_t)(1u << row);
 }
 
-void k36_row(k36_t *model, uint8_t row, const uint8_t *text, uint8_t len, uint8_t colour)
+void k36_row(k36_t *model, uint8_t row, const uint8_t *text, uint8_t len, uint8_t color)
 {
     unsigned idx;
 
@@ -531,8 +535,8 @@ void k36_row(k36_t *model, uint8_t row, const uint8_t *text, uint8_t len, uint8_
         return;
     for (idx = 0; idx < FN_K36_COLS; idx++)
         model->text[row][idx] = (idx < len) ? text[idx] : (uint8_t)' ';
-    if (colour)
-        model->text_col[row] = colour;
+    if (color)
+        model->text_col[row] = color;
     mark(model, row);
 }
 
@@ -557,17 +561,17 @@ void k36_path_row(k36_t *model, const uint8_t *path, uint16_t path_len, uint16_t
     k36_row(model, row, line, (uint8_t)count, 0);
 }
 
-void k36_band(k36_t *model, uint8_t row, uint8_t zpage, uint8_t colour)
+void k36_band(k36_t *model, uint8_t row, uint8_t zpage, uint8_t color)
 {
     if (row >= FN_K36_ROWS)
         row = 0xFF;
-    if (row == model->band && zpage == model->band_zp && colour == model->band_col)
+    if (row == model->band && zpage == model->band_zp && color == model->band_col)
         return;
     mark(model, model->band);
     mark(model, row);
     model->band = row;
     model->band_zp = zpage;
-    model->band_col = colour;
+    model->band_col = color;
 }
 
 void k36_build(k36_t *model, k36_code_t code)
@@ -582,7 +586,7 @@ void k36_build(k36_t *model, k36_code_t code)
         mark(model, bar);
         model->bar = bar;
     }
-    /* A row's colours and first pair are also set by the changeover above it. */
+    /* A row's colors and first pair are also set by the changeover above it. */
     stale = (uint16_t)(model->dirty | (model->dirty >> 1));
     model->dirty = 0;
     for (par = 0; par < 2; par++)

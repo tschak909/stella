@@ -20,7 +20,7 @@
 #define K36_LINES    12           /* glyph lines per row                     */
 #define K36_BANKS    (2 * FN_K36_NBANK)
 
-/* Colours the cart picks itself: the title strip and the selection bar, which is the row with
+/* Colors the cart picks itself: the title strip and the selection bar, which is the row with
  * the lowest '>' in column 0 at or below K36_BAR_ROW0, as the old kernel found it. */
 #define K36_COL_BG   0x00
 #define K36_COL_BAR  0x84
@@ -34,7 +34,7 @@ typedef struct {
     uint8_t band;                 /* FN_BLIT_K36's band row, or 0xFF         */
     uint8_t band_zp;              /* ... its PF1/PF2 pair in zero page       */
     uint8_t band_col;             /* ... and its background                  */
-    uint16_t dirty;               /* rows whose text or colour changed       */
+    uint16_t dirty;               /* rows whose text or color changed       */
 
     /* Where each row's code starts, per parity: found by k36_init()'s full pass, and the same
      * for any text, so a rebuild can start at the row it needs. */
@@ -45,20 +45,20 @@ typedef struct {
 /* The served code: K36_BANKS banks of FN_BANK_SIZE, even frame's first. */
 typedef uint8_t k36_code_t[K36_BANKS][FN_BANK_SIZE];
 
-/* Blank text, default colours, and the whole of `code` written: the fixed bank hand-overs as
+/* Blank text, default colors, and the whole of `code` written: the fixed bank hand-overs as
  * well as every row. */
 void k36_init(k36_t *model, k36_code_t code);
 
 /* The text ops, as FN_HOT_TEND, FN_BLIT_TCELL and FN_BLIT_PATH deliver them. A row is cut at
- * FN_K36_COLS and space-filled; `colour` 0 keeps the row's colour. */
-void k36_row(k36_t *model, uint8_t row, const uint8_t *text, uint8_t len, uint8_t colour);
+ * FN_K36_COLS and space-filled; `color` 0 keeps the row's color. */
+void k36_row(k36_t *model, uint8_t row, const uint8_t *text, uint8_t len, uint8_t color);
 void k36_cell(k36_t *model, uint8_t row, uint8_t col, uint8_t chr);
 void k36_path_row(k36_t *model, const uint8_t *path, uint16_t path_len, uint16_t src,
                   uint8_t row, uint8_t cnt);
 
-/* FN_BLIT_K36's band: row `row` (0xFF for none) in background `colour`, its playfield read
+/* FN_BLIT_K36's band: row `row` (0xFF for none) in background `color`, its playfield read
  * from zero page `zpage` and `zpage` + 1 every frame. */
-void k36_band(k36_t *model, uint8_t row, uint8_t zpage, uint8_t colour);
+void k36_band(k36_t *model, uint8_t row, uint8_t zpage, uint8_t color);
 
 /* Rewrite the code of every dirty row. */
 void k36_build(k36_t *model, k36_code_t code);

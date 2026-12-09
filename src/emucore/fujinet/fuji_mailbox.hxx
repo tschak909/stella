@@ -470,7 +470,7 @@
  * cnt and whose playfield is the console's own, PF1 and PF2 read each frame from zero page at
  * dst and dst + 1, so a client can move a bar while the cart is busy in a transaction. Every
  * other row reads its playfield from FN_K36_ZERO, a pair of zeros in each kernel bank.
- * While it is on, FN_HOT_TEND (attribute = the row's text colour, 0 for the default),
+ * While it is on, FN_HOT_TEND (attribute = the row's text color, 0 for the default),
  * FN_BLIT_TCELL (dst = row * FN_K36_COLS + col) and FN_BLIT_PATH write its text instead of the
  * planes, and banks FN_K36_BANK0 up hold one frame of kernel code per parity. A frame enters
  * with a bank select of FN_K36_BANK0, or FN_K36_BANK0 + FN_K36_NBANK on the other parity, then
@@ -484,6 +484,7 @@
 #define FN_K36_RET       0x0F
 #define FN_K36_EXIT      0x17FA   /* where a frame selects FN_K36_RET         */
 #define FN_K36_ZERO      0x17F8   /* two zero bytes in every kernel bank     */
+#define FN_K36_BACK      0x17FD   /* where the console's bank takes over     */
 #define FN_MULE_MAP0     12       /* plane byte of entry 0                   */
 #define FN_MULE_ENTRIES  80       /* 5 plot rows x 16                        */
 #define FN_MULE_MAPLEN   225      /* sizeof(MuleMap)                         */
