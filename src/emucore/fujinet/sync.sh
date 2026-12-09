@@ -25,8 +25,8 @@ cd "$(dirname "$0")"
 SRC="${1:-${FN2600:-$HOME/Workspace/fn-2600/pico/atari-2600}}"
 [ -d "$SRC/firmware/include" ] || { echo "sync.sh: no firmware at $SRC" >&2; exit 1; }
 
-HEADERS="fuji_mailbox fujibus fujimail vcs_cart vcs_render vcs_font"
-SOURCES="fujibus fujimail vcs_render"
+HEADERS="fuji_mailbox fujibus fujimail vcs_cart vcs_render vcs_font vcs_k36"
+SOURCES="fujibus fujimail vcs_render vcs_k36"
 
 # The rename is the whole patch; keep it in one place so it cannot drift.
 retarget() { sed -e 's/#include "\([A-Za-z0-9_]*\)\.h"/#include "\1.hxx"/'; }

@@ -1092,6 +1092,9 @@
     <ClCompile Include="..\..\emucore\fujinet\vcs_render.cxx">
       <Filter>Source Files\emucore\fujinet</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\emucore\fujinet\vcs_k36.cxx">
+      <Filter>Source Files\emucore\fujinet</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\emucore\CartGL.cxx">
       <Filter>Source Files\emucore</Filter>
     </ClCompile>
@@ -2409,6 +2412,9 @@
       <Filter>Header Files\emucore\fujinet</Filter>
     </ClInclude>
     <ClInclude Include="..\..\emucore\fujinet\vcs_render.hxx">
+      <Filter>Header Files\emucore\fujinet</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\emucore\fujinet\vcs_k36.hxx">
       <Filter>Header Files\emucore\fujinet</Filter>
     </ClInclude>
     <ClInclude Include="..\..\emucore\CartGL.hxx">

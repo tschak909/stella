@@ -284,7 +284,13 @@ bool CartridgeFUJI::poke(uInt16 address, uInt8 value)
       break;
 
     case VCS_EV_TEND:
-      vcs_render_row(myMem.win, myMem.trow, myMem.tbuf, myMem.tlen);
+      if(myMem.k36)
+      {
+        k36_row(&myK36, myMem.trow, myMem.tbuf, myMem.tlen, myMem.tattr);
+        k36_build(&myK36, myK36Code);
+      }
+      else
+        vcs_render_row(myMem.win, myMem.trow, myMem.tbuf, myMem.tlen);
       myMem.win[FN_B_TEXTGEN - FN_WINDOW_BASE] = static_cast<uInt8>(
         (myMem.win[FN_B_TEXTGEN - FN_WINDOW_BASE] ^ 0x80) | (myMem.trow & 0x1F));
       break;
@@ -293,7 +299,31 @@ bool CartridgeFUJI::poke(uInt16 address, uInt8 value)
       // FN_BLIT_PATH's source is the cartridge's path buffer rather than the
       // reply window, so it is routed past vcs_blit() exactly as the
       // cartridge's own fuji_cart.c does; these two must not drift.
-      if(evB == FN_BLIT_TCELL)
+      if(evB == FN_BLIT_K36)
+      {
+        k36Mode((myMem.blit_src & 0xFF) != 0);
+        if(myMem.k36)
+        {
+          k36_band(&myK36, static_cast<uInt8>(myMem.blit_src >> 8),
+                   static_cast<uInt8>(myMem.blit_dst), myMem.blit_cnt);
+          k36_build(&myK36, myK36Code);
+        }
+      }
+      else if(myMem.k36 && evB == FN_BLIT_TCELL)
+      {
+        k36_cell(&myK36, static_cast<uInt8>(myMem.blit_dst / FN_K36_COLS),
+                 static_cast<uInt8>(myMem.blit_dst % FN_K36_COLS),
+                 static_cast<uInt8>(myMem.blit_src));
+        k36_build(&myK36, myK36Code);
+      }
+      else if(myMem.k36 && evB == FN_BLIT_PATH)
+      {
+        k36_path_row(&myK36, myMem.path[myMem.path_sel],
+                     myMem.path_len[myMem.path_sel], myMem.blit_src,
+                     static_cast<uInt8>(myMem.blit_dst), myMem.blit_cnt);
+        k36_build(&myK36, myK36Code);
+      }
+      else if(evB == FN_BLIT_TCELL)
         vcs_render_cell(myMem.win,
                         static_cast<uInt8>(myMem.blit_dst / FN_T_COLS),
                         static_cast<uInt8>(myMem.blit_dst % FN_T_COLS),
@@ -562,6 +592,18 @@ uInt8 CartridgeFUJI::streamClose(int stream, uInt32 got, bool aborted)
   myStaged = myRx[FN_STREAM_ROM];
   myHaveStaged = true;
   return 0;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void CartridgeFUJI::k36Mode(bool enable)
+{
+  if(enable && !myMem.k36)
+  {
+    k36_init(&myK36, myK36Code);
+    myMem.k36 = &myK36Code[0][0];
+  }
+  else if(!enable)
+    myMem.k36 = nullptr;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

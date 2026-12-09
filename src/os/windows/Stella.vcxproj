@@ -1150,6 +1150,7 @@
     <ClCompile Include="..\..\emucore\fujinet\fujibus.cxx" />
     <ClCompile Include="..\..\emucore\fujinet\fujimail.cxx" />
     <ClCompile Include="..\..\emucore\fujinet\vcs_render.cxx" />
+    <ClCompile Include="..\..\emucore\fujinet\vcs_k36.cxx" />
     <ClCompile Include="..\..\emucore\elf\ElfParser.cxx" />
     <ClCompile Include="..\..\emucore\elf\ElfLinker.cxx" />
     <ClCompile Include="..\..\emucore\elf\ElfUtil.cxx" />
@@ -2606,6 +2607,7 @@
     <ClInclude Include="..\..\emucore\fujinet\vcs_cart.hxx" />
     <ClInclude Include="..\..\emucore\fujinet\vcs_font.hxx" />
     <ClInclude Include="..\..\emucore\fujinet\vcs_render.hxx" />
+    <ClInclude Include="..\..\emucore\fujinet\vcs_k36.hxx" />
     <ClInclude Include="..\..\emucore\elf\BusTransactionQueue.hxx" />
     <ClInclude Include="..\..\emucore\elf\ElfFile.hxx" />
     <ClInclude Include="..\..\emucore\elf\ElfParser.hxx" />

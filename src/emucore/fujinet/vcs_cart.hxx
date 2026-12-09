@@ -91,6 +91,9 @@ typedef struct {
     /* The 2K currently mapped at $1000. Points into the image. */
     const uint8_t *lowbank;
 
+    /* The 36-column kernel's code (vcs_k36.h), K36_BANKS banks, or NULL while it is off. */
+    const uint8_t *k36;
+
     /* A BOOTED GAME is not served from the window at all: it is served by
      * whichever real cartridge board it shipped on. The mailbox is dead by
      * then -- the image did not claim it -- so the two paths never overlap. */
@@ -146,8 +149,9 @@ typedef struct {
      * MAME device cannot drift on it -- the compositor itself is
      * vcs_render_row(), which both call with exactly these three fields. */
     uint8_t trow;
-    uint8_t tbuf[FN_T_COLS];
+    uint8_t tbuf[FN_K36_COLS];        /* as wide as the 36-column kernel's rows */
     uint8_t tlen;
+    uint8_t tattr;                    /* FN_HOT_TEND's data */
 } vcs_mem_t;
 
 /* Recover the byte a store put on the data bus.
@@ -354,11 +358,11 @@ static inline vcs_ev_t vcs_write(vcs_mem_t *m, uint16_t a, uint8_t v,
     case FN_HOT_TCHR:
         /* Saturates rather than wrapping: a client that streams an over-long
          * filename gets it truncated, never the next row corrupted. */
-        if (m->tlen < FN_T_COLS)
+        if (m->tlen < FN_K36_COLS)
             m->tbuf[m->tlen++] = v;
         *ev_b = v;
         return VCS_EV_TCHR;
-    case FN_HOT_TEND:  *ev_b = v; return VCS_EV_TEND;
+    case FN_HOT_TEND:  m->tattr = v; *ev_b = v; return VCS_EV_TEND;
 
     case FN_HOT_PATH_CH:
         /* Saturates rather than wrapping, for the same reason FN_HOT_TCHR
@@ -455,8 +459,23 @@ static inline vcs_ev_t vcs_write(vcs_mem_t *m, uint16_t a, uint8_t v,
  * folding back onto something that looks like code. */
 static inline void vcs_set_bank(vcs_mem_t *m, uint8_t b)
 {
-    uint32_t base = (uint32_t)b * FN_BANK_SIZE;
+    uint32_t base;
 
+    /* While the 36-column kernel is on, its banks; FN_K36_RET maps the client's own back,
+     * which `bank` still names. */
+    if (m->k36) {
+        uint8_t kbank = (uint8_t)(b - FN_K36_BANK0);
+
+        if (kbank < 2u * FN_K36_NBANK) {
+            m->lowbank = m->k36 + (uint32_t)kbank * FN_BANK_SIZE;
+            m->win[FN_B_BANK - FN_WINDOW_BASE] = b;
+            return;
+        }
+        if (b == FN_K36_RET)
+            b = m->bank;
+    }
+
+    base = (uint32_t)b * FN_BANK_SIZE;
     m->bank = b;
     if (m->image && base + FN_BANK_SIZE <= m->image_size - FN_BANK_SIZE)
         m->lowbank = m->image + base;
@@ -488,6 +507,7 @@ static inline void vcs_set_image(vcs_mem_t *m, const uint8_t *img, uint32_t len)
     m->arm_step = 0;
     m->swap_armed = false;
     m->regsel_armed = false;
+    m->k36 = NULL;
     vcs_set_bank(m, 0);
     m->win[FN_B_FLAGS - FN_WINDOW_BASE] = m->mailbox ? 0x02 : 0x00;
 

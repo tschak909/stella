@@ -34,6 +34,7 @@ class Settings;
 #include "FujiNetLink.hxx"
 #include "fuji_mailbox.hxx"
 #include "vcs_cart.hxx"
+#include "vcs_k36.hxx"
 
 /**
   The FujiNet cartridge for the Atari 2600: a 4K window at $1000-$1FFF that
@@ -228,9 +229,20 @@ class CartridgeFUJI : public Cartridge
     */
     void failBoot(uInt8 error);
 
+    /**
+      FN_BLIT_K36: the 36-column kernel on or off, as the cartridge does it.
+      On again keeps the text.
+    */
+    void k36Mode(bool enable);
+
   private:
     // The served window plus the decode's state; the vendored bus model
     vcs_mem_t myMem{};
+
+    // The 36-column kernel: its text, and the code built from it that
+    // myMem.k36 serves, rebuilt inline on every text op
+    k36_t myK36{};
+    uInt8 myK36Code[K36_BANKS][FN_BANK_SIZE]{};
 
     // What is being served, and what a push is building
     ByteArray myImage, myStaged;
