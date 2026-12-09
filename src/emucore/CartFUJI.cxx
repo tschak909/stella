@@ -323,6 +323,11 @@ bool CartridgeFUJI::poke(uInt16 address, uInt8 value)
                      static_cast<uInt8>(myMem.blit_dst), myMem.blit_cnt);
         k36_build(&myK36, myK36Code);
       }
+      else if(myMem.k36 && evB == FN_BLIT_K36BG)
+      {
+        k36_bg(&myK36, static_cast<uInt8>(myMem.blit_dst), myMem.blit_cnt);
+        k36_build(&myK36, myK36Code);
+      }
       else if(evB == FN_BLIT_TCELL)
         vcs_render_cell(myMem.win,
                         static_cast<uInt8>(myMem.blit_dst / FN_T_COLS),

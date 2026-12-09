@@ -485,6 +485,17 @@
 #define FN_K36_EXIT      0x17FA   /* where a frame selects FN_K36_RET         */
 #define FN_K36_ZERO      0x17F8   /* two zero bytes in every kernel bank     */
 #define FN_K36_BACK      0x17FD   /* where the console's bank takes over     */
+
+/* FN_BLIT_K36BG sets a row's background while the kernel is on: dst low byte = the row, or
+ * FN_K36_BAR for the selection bar; cnt = the color. Until then row 0 and the bar are blue and
+ * the other rows black. Firmware without it ignores the blit. The kernel's font also has the
+ * four card suits, at CP437's codes. */
+#define FN_BLIT_K36BG    21       /* dst = row or FN_K36_BAR, cnt = color    */
+#define FN_K36_BAR       0xFF
+#define FN_K36_HEART     0x03
+#define FN_K36_DIAMOND   0x04
+#define FN_K36_CLUB      0x05
+#define FN_K36_SPADE     0x06
 #define FN_MULE_MAP0     12       /* plane byte of entry 0                   */
 #define FN_MULE_ENTRIES  80       /* 5 plot rows x 16                        */
 #define FN_MULE_MAPLEN   225      /* sizeof(MuleMap)                         */
