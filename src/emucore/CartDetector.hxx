@@ -51,6 +51,12 @@ class CartDetector
     */
     static bool isProbablyPlusROM(ByteSpan image);
 
+    /**
+      Returns true if the image is probably a SuperChip (128 bytes RAM)
+      Note: should be called only on ROMs with size multiple of 4K
+    */
+    static bool isProbablySC(ByteSpan image);
+
   private:
     /**
       Returns true if the image is a FujiNet cartridge client.
@@ -61,12 +67,6 @@ class CartDetector
       exact offset, so this is a decision rather than a guess.
     */
     static bool isProbablyFUJI(ByteSpan image);
-
-    /**
-      Returns true if the image is probably a SuperChip (128 bytes RAM)
-      Note: should be called only on ROMs with size multiple of 4K
-    */
-    static bool isProbablySC(ByteSpan image);
 
     /**
       Returns true if the image probably contains ARM code in the first 1K

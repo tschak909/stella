@@ -71,7 +71,8 @@ class Settings;
   resulting cartridge takes over the bus; this class becomes a forwarding
   shell.  That is why the vendored decode is built with
   VCS_CART_HOST_MAPPER: the cartridge's own nine-scheme vcsmap would be a
-  downgrade here.
+  downgrade here.  A hybrid (FN_R_BOARD) is Stella's own F6 or F4 board too,
+  CartFUJIHybrid.hxx, with this class serving the mailbox in its last bank.
 
   @author  Thomas Cherryhomes
 */
@@ -122,6 +123,13 @@ class CartridgeFUJI : public Cartridge
       live external process and rewind is refused; see StateManager.
     */
     bool isFujiNetActive() const { return myEnabled && !myInner; }
+
+    /**
+      A hybrid's mailbox half, for its board: what a read there returns (a
+      debugger read with `commit` false), and a store to the write pages.
+    */
+    uInt8 mailboxPeek(uInt16 address, bool commit);
+    void mailboxPoke(uInt16 address, uInt8 value);
 
     // A live link is exactly the state rewinding cannot undo: fujinet-pc has
     // its own mounts, open directories and file positions, and nothing the
@@ -215,6 +223,24 @@ class CartridgeFUJI : public Cartridge
     void serve(ByteSpan image);
 
     /**
+      A hybrid's F6 or F4 board, Super Chip or not, as myBoard.
+    */
+    void makeBoard(string_view md5);
+
+    /**
+      Everything the console does for a cartridge it built itself, for one
+      built here: a booted game or a hybrid's board.
+    */
+    void adopt(Cartridge& cart) const;
+
+    /**
+      What a store to the mailbox means, acted on.  A hybrid's board has its
+      own banks and boots nothing, so it takes no bank select, swap or
+      36-column kernel.
+    */
+    void decodeStore(uInt16 address, uInt8 value);
+
+    /**
       Replace the served client with the staged image, by handing it to
       Stella's own detector and factory.  Runs inline on the bus, which is
       what the client's swap stub expects: it stores to the swap hotspot
@@ -282,6 +308,10 @@ class CartridgeFUJI : public Cartridge
 
     // Raised by the swap, taken by the main loop one frame boundary later
     std::atomic<bool> myPendingSwap{false};
+
+    // A hybrid's board, which serves the bus with this class's mailbox in its
+    // last bank; null for a client
+    unique_ptr<Cartridge> myBoard;
 
   private:
     CartridgeFUJI() = delete;

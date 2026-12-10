@@ -505,6 +505,41 @@ static inline const uint8_t *vcs_image_at(const vcs_mem_t *mem, uint8_t bank, ui
     return mem->image + base + off;
 }
 
+/* "FUJI" promises the mailbox pages are not the image's own code, so the mailbox stays live
+ * after it boots. The fixed half is the last 2K of the image. */
+static inline bool vcs_claims(const uint8_t *img, uint32_t len)
+{
+    return img && len >= FN_BANK_SIZE &&
+           memcmp(img + (len - FN_BANK_SIZE) + (FN_R_CLAIM - FN_FIXED_BASE),
+                  FN_R_CLAIM_SIG, FN_R_CLAIM_LEN) == 0;
+}
+
+/* Does a claimed image name a hybrid's board after the claim, whatever its size? */
+static inline bool vcs_hybrid_tagged(const uint8_t *img, uint32_t len)
+{
+    const uint8_t *board;
+
+    if (!vcs_claims(img, len))
+        return false;
+    board = img + (len - FN_BANK_SIZE) + (FN_R_BOARD - FN_FIXED_BASE);
+    return memcmp(board, "F6", FN_R_BOARD_LEN) == 0 || memcmp(board, "F4", FN_R_BOARD_LEN) == 0;
+}
+
+/* A hybrid's 4K banks: 4 for a 16K image tagged "F6", 8 for a 32K one tagged "F4", else 0. */
+static inline unsigned vcs_hybrid_banks(const uint8_t *img, uint32_t len)
+{
+    const uint8_t *board;
+
+    if (!vcs_hybrid_tagged(img, len))
+        return 0;
+    board = img + (len - FN_BANK_SIZE) + (FN_R_BOARD - FN_FIXED_BASE);
+    if (len == 0x4000u && memcmp(board, "F6", FN_R_BOARD_LEN) == 0)
+        return 4;
+    if (len == 0x8000u && memcmp(board, "F4", FN_R_BOARD_LEN) == 0)
+        return 8;
+    return 0;
+}
+
 /* Serve `image`. The fixed half is always the LAST 2K of the image, so a
  * client is (N+1) * 2048 bytes: N banks then the fixed half. */
 static inline void vcs_set_image(vcs_mem_t *m, const uint8_t *img, uint32_t len)

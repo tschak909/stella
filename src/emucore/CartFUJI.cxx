@@ -25,6 +25,11 @@
 #include "Settings.hxx"
 #include "System.hxx"
 #include "CartFUJI.hxx"
+#include "CartF4.hxx"
+#include "CartF4SC.hxx"
+#include "CartF6.hxx"
+#include "CartF6SC.hxx"
+#include "CartFUJIHybrid.hxx"
 
 #include "fujimail.hxx"
 #include "vcs_render.hxx"
@@ -53,6 +58,60 @@ CartridgeFUJI::CartridgeFUJI(ByteSpan image, string_view md5, Settings& settings
 
   s_fuji = this;
   serve(myImage);
+  makeBoard(md5);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void CartridgeFUJI::makeBoard(string_view md5)
+{
+  const ByteSpan image{myImage};
+  const bool superChip = CartDetector::isProbablySC(image);
+
+  switch(vcs_hybrid_banks(image.data(), static_cast<uInt32>(image.size())))
+  {
+    case 4:
+      if(superChip)
+        myBoard = make_unique<CartridgeFUJIHybrid<CartridgeF6SC>>(image, md5, myRWSettings,
+                                                                  *this);
+      else
+        myBoard = make_unique<CartridgeFUJIHybrid<CartridgeF6>>(image, md5, myRWSettings,
+                                                                *this);
+      break;
+    case 8:
+      if(superChip)
+        myBoard = make_unique<CartridgeFUJIHybrid<CartridgeF4SC>>(image, md5, myRWSettings,
+                                                                  *this);
+      else
+        myBoard = make_unique<CartridgeFUJIHybrid<CartridgeF4>>(image, md5, myRWSettings,
+                                                                *this);
+      break;
+    default:
+      return;
+  }
+  Logger::info(std::format("FujiNet: a {} hybrid, {} bytes", superChip ? "Super Chip" : "plain",
+                           myImage.size()));
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void CartridgeFUJI::adopt(Cartridge& cart) const
+{
+  // Without the start-bank function in particular, initializeStartBank()
+  // calls an empty std::function and throws straight back through the CPU.
+  cart.setProperties(myProperties);
+  {
+    // The same function Console gives a cartridge it built itself
+    // (Console.cxx), rebuilt here against our own properties pointer
+    const Properties* props = myProperties;
+    cart.setStartBankFromPropsFunc([props]() -> int {
+      if(props == nullptr)
+        return -1;
+      const string_view startbank = props->get(PropType::Cart_StartBank);
+      return (startbank.empty() || BSPF::equalsIgnoreCase(startbank, "AUTO"))
+          ? -1 : BSPF::stoi(startbank);
+    });
+  }
+  cart.setMessageCallback(myMsgCallback);
+  cart.enableRandomHotspots(myRandomHotspots);
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -172,6 +231,8 @@ void CartridgeFUJI::reset()
   Cartridge::reset();
   if(myInner)
     myInner->reset();
+  else if(myBoard)
+    myBoard->reset();
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -182,6 +243,13 @@ void CartridgeFUJI::install(System& system)
   if(myInner)
   {
     myInner->install(system);
+    return;
+  }
+  if(myBoard)
+  {
+    adopt(*myBoard);
+    myBoard->install(system);
+    startWorker();
     return;
   }
 
@@ -202,6 +270,8 @@ uInt8 CartridgeFUJI::peek(uInt16 address)
 {
   if(myInner)
     return myInner->peek(address);
+  if(myBoard)
+    return myBoard->peek(address);
 
   if(myPublishReady.load(std::memory_order_acquire)) [[unlikely]]
     drainPublished();
@@ -216,6 +286,8 @@ uInt8 CartridgeFUJI::peekOob(uInt16 address)
 {
   if(myInner)
     return myInner->peekOob(address);
+  if(myBoard)
+    return myBoard->peekOob(address);
 
   // Same as peek(), minus the drain: an out-of-band read must not move
   // published bytes into the window underneath the console.
@@ -227,6 +299,8 @@ bool CartridgeFUJI::poke(uInt16 address, uInt8 value)
 {
   if(myInner)
     return myInner->poke(address, value);
+  if(myBoard)
+    return myBoard->poke(address, value);
 
   if(myPublishReady.load(std::memory_order_acquire)) [[unlikely]]
     drainPublished();
@@ -234,6 +308,31 @@ bool CartridgeFUJI::poke(uInt16 address, uInt8 value)
   if(hotspotsLocked())
     return false;
 
+  decodeStore(address, value);
+  return false;
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+uInt8 CartridgeFUJI::mailboxPeek(uInt16 address, bool commit)
+{
+  if(commit && myPublishReady.load(std::memory_order_acquire)) [[unlikely]]
+    drainPublished();
+  return vcs_read_ex(&myMem, address, commit);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void CartridgeFUJI::mailboxPoke(uInt16 address, uInt8 value)
+{
+  if(myPublishReady.load(std::memory_order_acquire)) [[unlikely]]
+    drainPublished();
+
+  if(!hotspotsLocked())
+    decodeStore(address, value);
+}
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+void CartridgeFUJI::decodeStore(uInt16 address, uInt8 value)
+{
   uInt8 evA = 0, evB = 0;
   const vcs_ev_t ev = vcs_write(&myMem, address, value, &evA, &evB);
 
@@ -269,11 +368,13 @@ bool CartridgeFUJI::poke(uInt16 address, uInt8 value)
 
     case VCS_EV_BANK:
       // Inline: the console's very next fetch may come from the new bank
-      vcs_set_bank(&myMem, evB);
+      if(!myBoard)
+        vcs_set_bank(&myMem, evB);
       break;
 
     case VCS_EV_SWAP:
-      doSwap();
+      if(!myBoard)
+        doSwap();
       break;
 
     case VCS_EV_TROW:
@@ -301,7 +402,9 @@ bool CartridgeFUJI::poke(uInt16 address, uInt8 value)
       // cartridge's own fuji_cart.c does; these two must not drift.
       if(evB == FN_BLIT_K36)
       {
-        k36Mode((myMem.blit_src & 0xFF) != 0);
+        // Its frames enter through FN_HOT_BANK, which a hybrid lacks
+        if(!myBoard)
+          k36Mode((myMem.blit_src & 0xFF) != 0);
         if(myMem.k36)
         {
           k36_band(&myK36, static_cast<uInt8>(myMem.blit_src >> 8),
@@ -373,7 +476,6 @@ bool CartridgeFUJI::poke(uInt16 address, uInt8 value)
     default:
       break;
   }
-  return false;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -383,6 +485,8 @@ bool CartridgeFUJI::pokeOob(uInt16 address, uInt8 value)
   // control-page address would otherwise launch a network transaction.
   if(myInner)
     return myInner->pokeOob(address, value);
+  if(myBoard)
+    return myBoard->pokeOob(address, value);
   return false;
 }
 
@@ -564,6 +668,9 @@ uInt8 CartridgeFUJI::streamOpen(int stream, uInt32 size)
   // server drags the whole file over the network.
   if(stream == FN_STREAM_ROM)
   {
+    // A hybrid boots nothing, as on the cartridge
+    if(myBoard)
+      return FN_BOOT_ERR_STOREBUSY;
     if(size < FN_BANK_SIZE || (size % FN_BANK_SIZE) != 0)
       return FN_BOOT_ERR_NOMAP;
     if(size > Cartridge::maxSize())
@@ -698,24 +805,7 @@ void CartridgeFUJI::doSwap()
     return;
   }
 
-  // Everything the console does for a cartridge it built itself.  Without
-  // the start-bank function in particular, initializeStartBank() calls an
-  // empty std::function and throws straight back through the CPU.
-  inner->setProperties(myProperties);
-  {
-    // The same function Console gives a cartridge it built itself
-    // (Console.cxx), rebuilt here against our own properties pointer
-    const Properties* props = myProperties;
-    inner->setStartBankFromPropsFunc([props]() -> int {
-      if(props == nullptr)
-        return -1;
-      const string_view startbank = props->get(PropType::Cart_StartBank);
-      return (startbank.empty() || BSPF::equalsIgnoreCase(startbank, "AUTO"))
-          ? -1 : BSPF::stoi(startbank);
-    });
-  }
-  inner->setMessageCallback(myMsgCallback);
-  inner->enableRandomHotspots(myRandomHotspots);
+  adopt(*inner);
 
   // The link is finished with: this cartridge is a game now, and the
   // mailbox is dead for the session
@@ -765,6 +855,8 @@ uInt16 CartridgeFUJI::romBankCount() const
 {
   if(myInner)
     return myInner->romBankCount();
+  if(myBoard)
+    return myBoard->romBankCount();
   // The fixed half is not selectable, so it is not one of them
   const size_t banks = myImage.size() / FN_BANK_SIZE;
   return static_cast<uInt16>(banks > 1 ? banks - 1 : 1);
@@ -773,7 +865,9 @@ uInt16 CartridgeFUJI::romBankCount() const
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 uInt16 CartridgeFUJI::bankSize(uInt16 bank) const
 {
-  return myInner ? myInner->bankSize(bank) : FN_BANK_SIZE;
+  if(myInner)
+    return myInner->bankSize(bank);
+  return myBoard ? myBoard->bankSize(bank) : FN_BANK_SIZE;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -781,6 +875,8 @@ uInt16 CartridgeFUJI::getBank(uInt16 address) const
 {
   if(myInner)
     return myInner->getBank(address);
+  if(myBoard)
+    return myBoard->getBank(address);
   // The high half is the fixed one, and it is always the image's last 2K
   return (address & 0x800) ? static_cast<uInt16>(romBankCount()) : myMem.bank;
 }
@@ -789,13 +885,17 @@ uInt16 CartridgeFUJI::getBank(uInt16 address) const
 uInt16 CartridgeFUJI::segmentCount() const
 {
   // The banked low half and the fixed high half
-  return myInner ? myInner->segmentCount() : 2;
+  if(myInner)
+    return myInner->segmentCount();
+  return myBoard ? myBoard->segmentCount() : 2;
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 ByteSpan CartridgeFUJI::getImage() const
 {
-  return myInner ? myInner->getImage() : ByteSpan{myImage};
+  if(myInner)
+    return myInner->getImage();
+  return myBoard ? myBoard->getImage() : ByteSpan{myImage};
 }
 
 // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -803,6 +903,8 @@ bool CartridgeFUJI::patch(uInt16 address, uInt8 value)
 {
   if(myInner)
     return myInner->patch(address, value);
+  if(myBoard)
+    return myBoard->patch(address, value);
 
   const uInt16 offset = address & 0x0FFF;
   if(offset < FN_BANK_SIZE)
@@ -842,6 +944,8 @@ bool CartridgeFUJI::save(Serializer& out) const
     out.putBool(myInner != nullptr);
     if(myInner && !myInner->save(out))
       return false;
+    if(myBoard && !myBoard->save(out))
+      return false;
   }
   catch(...)
   {
@@ -875,6 +979,8 @@ bool CartridgeFUJI::load(Serializer& in)
     if(hadInner != (myInner != nullptr))
       return false;                 // a state from the other side of a boot
     if(myInner && !myInner->load(in))
+      return false;
+    if(myBoard && !myBoard->load(in))
       return false;
   }
   catch(...)
