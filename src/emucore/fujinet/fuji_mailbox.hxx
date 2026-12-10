@@ -492,10 +492,23 @@
  * four card suits, at CP437's codes. */
 #define FN_BLIT_K36BG    21       /* dst = row or FN_K36_BAR, cnt = color    */
 #define FN_K36_BAR       0xFF
-#define FN_K36_HEART     0x03
-#define FN_K36_DIAMOND   0x04
-#define FN_K36_CLUB      0x05
-#define FN_K36_SPADE     0x06
+enum fn_k36_suit {
+    FN_K36_HEART   = 0x03,
+    FN_K36_DIAMOND = 0x04,
+    FN_K36_CLUB    = 0x05,
+    FN_K36_SPADE   = 0x06,
+};
+
+/* FN_BLIT_K36GLYPH loads the client's own glyphs, 12 bytes each, from its ROM: src is the
+ * table's address as the console sees it (from bank dst high byte below $1800, the fixed half
+ * above), dst low byte the first code, FN_K36_USER up, cnt how many. A glyph is a layer over
+ * a column pair, one byte a line, bit 6 leftmost: bits 6-4 the even column, bit 3 the pixel
+ * between, bits 2-0 the odd one. A pair draws the XOR of its two columns, a font character
+ * counting as its 3 pixels in its own cell, so a glyph can cover a pair (a card) or one cell.
+ * Codes a client has not loaded still draw '?'. Firmware without it ignores the blit. */
+#define FN_BLIT_K36GLYPH 22       /* src = table, dst = bank << 8 | code     */
+#define FN_K36_USER      0x80     /* the first code a client may load        */
+#define FN_K36_GLYPHLEN  12       /* bytes a glyph, one a line               */
 #define FN_MULE_MAP0     12       /* plane byte of entry 0                   */
 #define FN_MULE_ENTRIES  80       /* 5 plot rows x 16                        */
 #define FN_MULE_MAPLEN   225      /* sizeof(MuleMap)                         */

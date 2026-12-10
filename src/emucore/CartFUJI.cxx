@@ -328,6 +328,15 @@ bool CartridgeFUJI::poke(uInt16 address, uInt8 value)
         k36_bg(&myK36, static_cast<uInt8>(myMem.blit_dst), myMem.blit_cnt);
         k36_build(&myK36, myK36Code);
       }
+      else if(myMem.k36 && evB == FN_BLIT_K36GLYPH)
+      {
+        k36_glyphs(&myK36, static_cast<uInt8>(myMem.blit_dst),
+                   vcs_image_at(&myMem, static_cast<uInt8>(myMem.blit_dst >> 8),
+                                myMem.blit_src,
+                                static_cast<uInt16>(myMem.blit_cnt * FN_K36_GLYPHLEN)),
+                   myMem.blit_cnt);
+        k36_build(&myK36, myK36Code);
+      }
       else if(evB == FN_BLIT_TCELL)
         vcs_render_cell(myMem.win,
                         static_cast<uInt8>(myMem.blit_dst / FN_T_COLS),

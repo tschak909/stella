@@ -486,6 +486,25 @@ static inline void vcs_set_bank(vcs_mem_t *m, uint8_t b)
     m->win[FN_B_BANK - FN_WINDOW_BASE] = b;
 }
 
+/* The image's bytes at console address `addr`, as bank `bank` maps them: the low 2K from that
+ * bank, the high 2K from the fixed half. NULL unless all `len` bytes are in that one half. */
+static inline const uint8_t *vcs_image_at(const vcs_mem_t *mem, uint8_t bank, uint16_t addr,
+                                          uint16_t len)
+{
+    uint16_t off = (uint16_t)(vcs_off(addr) & (FN_BANK_SIZE - 1u));
+    uint32_t base;
+
+    if (!mem->image || mem->image_size < 2u * FN_BANK_SIZE || off + len > FN_BANK_SIZE)
+        return NULL;
+    if (vcs_off(addr) >= FN_BANK_SIZE)
+        base = mem->image_size - FN_BANK_SIZE;
+    else if ((uint32_t)bank * FN_BANK_SIZE + FN_BANK_SIZE <= mem->image_size - FN_BANK_SIZE)
+        base = (uint32_t)bank * FN_BANK_SIZE;
+    else
+        return NULL;
+    return mem->image + base + off;
+}
+
 /* Serve `image`. The fixed half is always the LAST 2K of the image, so a
  * client is (N+1) * 2048 bytes: N banks then the fixed half. */
 static inline void vcs_set_image(vcs_mem_t *m, const uint8_t *img, uint32_t len)
