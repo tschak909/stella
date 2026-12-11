@@ -32,6 +32,7 @@
 #include "Genesis.hxx"
 #include "MindLink.hxx"
 #include "CompuMate.hxx"
+#include "KeyPortari.hxx"
 #include "AmigaMouse.hxx"
 #include "AtariMouse.hxx"
 #include "TrakBall.hxx"
@@ -926,6 +927,25 @@ void Console::setControllers(string_view romMd5)
         Controller::Type::CompuMate, Controller::Jack::Left, myProperties);
     myOSystem.eventHandler().defineJoyControllerMappings(
         Controller::Type::CompuMate, Controller::Jack::Left, myProperties);
+  }
+  else if(Controller::getType(myProperties.get(PropType::Controller_Left)) ==
+              Controller::Type::KeyPortari ||
+          Controller::getType(myProperties.get(PropType::Controller_Right)) ==
+              Controller::Type::KeyPortari)
+  {
+    // The KeyPortari spans both jacks, so one handler creates both.  Its
+    // jacks forward joysticks, so keys and pads map as for those.
+    auto handler = std::make_shared<KeyPortari>(myEvent, *mySystem);
+    myLeftControl  = std::move(handler->leftController());
+    myRightControl = std::move(handler->rightController());
+    myKPHandler = std::move(handler);
+    for(const auto jack: {Controller::Jack::Left, Controller::Jack::Right})
+    {
+      myOSystem.eventHandler().defineKeyControllerMappings(
+          Controller::Type::Joystick, jack, myProperties);
+      myOSystem.eventHandler().defineJoyControllerMappings(
+          Controller::Type::Joystick, jack, myProperties);
+    }
   }
   else
   {

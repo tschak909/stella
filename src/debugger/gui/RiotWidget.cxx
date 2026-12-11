@@ -703,6 +703,7 @@ RiotWidget::addControlWidget(GuiObject* boss, const GUI::Font& font,
     case Joy2BPlus:   return new Joy2BPlusWidget(boss, font, controller);
     case Joystick:    return new JoystickWidget(boss, font, controller);
     case Keyboard:    return new KeyboardWidget(boss, font, controller);
+    case KeyPortari:  return new JoystickWidget(boss, font, controller);
 //    case KidVid:      // TODO - implement this
 //    case MindLink:    // TODO - implement this
 //    case Lightgun:    // TODO - implement this

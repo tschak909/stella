@@ -62,6 +62,7 @@ MODULE_OBJS := \
 	src/emucore/CartX07.o \
 	src/emucore/CompuMate.o \
 	src/emucore/CompuMateCassette.o \
+	src/emucore/KeyPortari.o \
 	src/emucore/Console.o \
 	src/emucore/Control.o \
 	src/emucore/ControllerDetector.o \

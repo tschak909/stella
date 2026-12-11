@@ -26,6 +26,7 @@ class M6502;
 class M6532;
 class Cartridge;
 class CompuMate;
+class KeyPortari;
 class Debugger;
 class AudioQueue;
 class AudioSettings;
@@ -524,6 +525,9 @@ class Console : public Serializable, public ConsoleIO
 
     // Pointer to CompuMate handler (only used in CompuMate ROMs)
     shared_ptr<CompuMate> myCMHandler;
+
+    // The KeyPortari keyboard adapter, which spans both jacks
+    shared_ptr<KeyPortari> myKPHandler;
 
     // The currently defined display format (NTSC/PAL/SECAM)
     string myDisplayFormat;
