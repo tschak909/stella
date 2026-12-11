@@ -412,6 +412,12 @@ void CartridgeFUJI::decodeStore(uInt16 address, uInt8 value)
           k36_build(&myK36, myK36Code);
         }
       }
+      else if(myMem.k36 && evB >= FN_BLIT_TGRID && evB <= FN_BLIT_TVIEW)
+      {
+        k36_grid_blit(&myK36, evB, myMem.blit_src, myMem.blit_dst, myMem.blit_cnt,
+                      myMem.path[myMem.path_sel], myMem.path_len[myMem.path_sel]);
+        k36_build(&myK36, myK36Code);
+      }
       else if(myMem.k36 && evB == FN_BLIT_TCELL)
       {
         k36_cell(&myK36, static_cast<uInt8>(myMem.blit_dst / FN_K36_COLS),
